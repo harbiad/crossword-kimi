@@ -2,9 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useCrossword } from './hooks/useCrossword';
-import { useLocalStorage } from './hooks/useLocalStorage';
 import { GridSize, LanguageMode, GameState, Word, CrosswordPuzzle } from './types';
-import { generateCrossword } from './utils/crosswordGenerator';
 import { getGridSizeOptions } from './utils/helpers';
 import './index.css';
 
@@ -86,7 +84,6 @@ const CrosswordGrid = ({
   userAnswers,
   revealedWords,
   selectedWordId,
-  gridSize,
   onCellClick,
   onCellChange
 }: {
@@ -94,7 +91,6 @@ const CrosswordGrid = ({
   userAnswers: Record<string, string>;
   revealedWords: Set<string>;
   selectedWordId: string | null;
-  gridSize: number;
   onCellClick: (row: number, col: number) => void;
   onCellChange: (row: number, col: number, letter: string) => void;
 }) => {
@@ -290,8 +286,7 @@ const GameControls = ({
   onCheck,
   onClear,
   onSave,
-  selectedWordId,
-  isComplete
+  selectedWordId
 }: {
   onNewGame: () => void;
   onSolveAll: () => void;
@@ -300,7 +295,6 @@ const GameControls = ({
   onClear: () => void;
   onSave: () => void;
   selectedWordId: string | null;
-  isComplete: boolean;
 }) => {
   return (
     <div className="game-controls">
@@ -522,7 +516,6 @@ function App() {
                 userAnswers={gameState.userAnswers}
                 revealedWords={gameState.revealedWords}
                 selectedWordId={gameState.selectedWordId}
-                gridSize={gridSize}
                 onCellClick={handleCellClick}
                 onCellChange={handleCellChange}
               />
@@ -543,7 +536,6 @@ function App() {
                 onClear={clearGrid}
                 onSave={saveGame}
                 selectedWordId={gameState.selectedWordId}
-                isComplete={gameState.isComplete}
               />
               
               {gameState.isComplete && (

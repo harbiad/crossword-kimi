@@ -1,7 +1,7 @@
 // hooks/useCrossword.ts
 
 import { useState, useCallback, useEffect } from 'react';
-import { GameState, CrosswordPuzzle, LanguageMode, GridSize, Word } from '../types';
+import { GameState, LanguageMode, GridSize } from "../types";
 import { generateCrossword } from '../utils/crosswordGenerator';
 import { useLocalStorage } from './useLocalStorage';
 
@@ -45,45 +45,53 @@ export const useCrossword = () => {
   const selectCell = useCallback((row: number, col: number) => {
     setGameState(prev => {
       if (!prev.puzzle) return prev;
-      
-      const cell = prev.puzzle.cells[row][col];
-      
+
       // Find which word to select based on cell
       if (prev.selectedWordId) {
-        const currentWord = prev.puzzle.words.find(w => w.id === prev.selectedWordId);
+        const currentWord = prev.puzzle.words.find(
+          (w) => w.id === prev.selectedWordId,
+        );
         if (currentWord) {
           // Toggle direction if same cell
-          const newDirection = currentWord.direction === 'across' ? 'down' : 'across';
-          const newWord = prev.puzzle.words.find(w => 
-            w.direction === newDirection && 
-            w.startRow <= row && 
-            w.startRow + w.length > row &&
-            w.startCol <= col &&
-            w.startCol + w.length > col
+          const newDirection =
+            currentWord.direction === "across" ? "down" : "across";
+          const newWord = prev.puzzle.words.find(
+            (w) =>
+              w.direction === newDirection &&
+              w.startRow <= row &&
+              w.startRow + w.length > row &&
+              w.startCol <= col &&
+              w.startCol + w.length > col,
           );
           if (newWord) {
-            return { ...prev, selectedWordId: newWord.id, selectedCell: { row, col } };
+            return {
+              ...prev,
+              selectedWordId: newWord.id,
+              selectedCell: { row, col },
+            };
           }
         }
       }
-      
+
       // Find intersecting word
-      const acrossWord = prev.puzzle.words.find(w => 
-        w.direction === 'across' && 
-        w.startRow <= row && 
-        w.startRow + w.length > row &&
-        w.startCol <= col && 
-        w.startCol + w.length > col
+      const acrossWord = prev.puzzle.words.find(
+        (w) =>
+          w.direction === "across" &&
+          w.startRow <= row &&
+          w.startRow + w.length > row &&
+          w.startCol <= col &&
+          w.startCol + w.length > col,
       );
-      
-      const downWord = prev.puzzle.words.find(w => 
-        w.direction === 'down' && 
-        w.startRow <= row && 
-        w.startRow + w.length > row &&
-        w.startCol <= col && 
-        w.startCol + w.length > col
+
+      const downWord = prev.puzzle.words.find(
+        (w) =>
+          w.direction === "down" &&
+          w.startRow <= row &&
+          w.startRow + w.length > row &&
+          w.startCol <= col &&
+          w.startCol + w.length > col,
       );
-      
+
       // Prefer the word that's already selected, otherwise prefer across
       if (prev.selectedWordId === acrossWord?.id) {
         return { ...prev, selectedCell: { row, col } };
@@ -91,11 +99,11 @@ export const useCrossword = () => {
       if (prev.selectedWordId === downWord?.id) {
         return { ...prev, selectedCell: { row, col } };
       }
-      
-      return { 
-        ...prev, 
+
+      return {
+        ...prev,
         selectedWordId: acrossWord?.id || downWord?.id || null,
-        selectedCell: { row, col }
+        selectedCell: { row, col },
       };
     });
   }, []);
