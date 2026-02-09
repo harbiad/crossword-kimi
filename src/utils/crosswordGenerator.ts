@@ -1,362 +1,416 @@
-// utils/crosswordGenerator.ts
+// Crossword generator with proper crossing logic
 
-import { Word, Cell, CrosswordPuzzle, GridSize, DictionaryEntry } from '../types';
-import { getWordsForGridSize } from './dictionary';
+import { Word, Cell, CrosswordPuzzle, GridSize } from "../types";
+import { DICT_COMMON_3000 } from "../data/dict_common_3000";
 
-interface Placement {
-  word: Word;
-  row: number;
-  col: number;
-  direction: 'across' | 'down';
+interface WordEntry {
+  word: string;
+  answer: string;
+  clue: string;
 }
 
-export class CrosswordGenerator {
-  private gridSize: number;
-  private grid: Cell[][];
-  private placedWords: Word[];
-  private attempts: number;
-  private readonly MAX_ATTEMPTS = 50;
-  private readonly MIN_WORD_COUNT_MULTIPLIER = 0.3;
+export function generateSimpleCrossword(gridSize: GridSize): CrosswordPuzzle {
+  // Collect Arabic words
+  const allWords: WordEntry[] = [];
+  const seenAnswers = new Set<string>();
 
-  constructor(gridSize: GridSize) {
-    this.gridSize = gridSize;
-    this.grid = this.createEmptyGrid();
-    this.placedWords = [];
-    this.attempts = 0;
+  for (const [word, meanings] of Object.entries(DICT_COMMON_3000)) {
+    if (allWords.length >= 3000) break;
+
+    for (const meaning of meanings as { answer: string; clue: string }[]) {
+      const arabicRegex = /^[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]+$/;
+      if (
+        arabicRegex.test(meaning.answer) &&
+        meaning.answer.length >= 3 &&
+        meaning.answer.length <= gridSize - 2 &&
+        !seenAnswers.has(meaning.answer)
+      ) {
+        seenAnswers.add(meaning.answer);
+        allWords.push({
+          word: word.toUpperCase(),
+          answer: meaning.answer,
+          clue: meaning.clue,
+        });
+        if (allWords.length >= 3000) break;
+      }
+    }
   }
 
-  private createEmptyGrid(): Cell[][] {
-    return Array(this.gridSize).fill(null).map((_, row) =>
-      Array(this.gridSize).fill(null).map((_, col) => ({
-        row,
-        col,
-        letter: '',
-        isBlack: true,
-        number: undefined,
-        wordIdsAcross: [],
-        wordIdsDown: []
-      }))
+  console.log(`Loaded ${allWords.length} Arabic words`);
+
+  // Create EMPTY grid
+  const grid: Cell[][] = Array(gridSize)
+    .fill(null)
+    .map((_, row) =>
+      Array(gridSize)
+        .fill(null)
+        .map((_, col) => ({
+          row,
+          col,
+          letter: "",
+          isBlack: false,
+          number: 0, // Initialize with 0 instead of undefined
+          wordIdsAcross: [],
+          wordIdsDown: [],
+        })),
     );
-  }
 
-  generate(): CrosswordPuzzle {
-    while (this.attempts < this.MAX_ATTEMPTS) {
-      this.grid = this.createEmptyGrid();
-      this.placedWords = [];
-      
-      // Get words suitable for grid size
-      const words = getWordsForGridSize(this.gridSize);
-      
-      // Sort by length (longest first) for better placement
-      const sortedWords = [...words].sort((a, b) => b.answer.length - a.answer.length);
-      
-      // Try to place all words using backtracking
-      const success = this.placeAllWords(sortedWords, 0);
-      
-      const minWordCount = Math.floor(this.gridSize * this.gridSize * this.MIN_WORD_COUNT_MULTIPLIER);
-      
-      if (success && this.placedWords.length >= minWordCount) {
-        // Add cell numbers
-        this.assignCellNumbers();
-        
-        return {
-          id: `${Date.now()}-${this.gridSize}x${this.gridSize}`,
-          gridSize: this.gridSize as GridSize,
-          words: this.placedWords,
-          cells: this.grid,
-          createdAt: Date.now()
-        };
-      }
-      
-      this.attempts++;
-    }
-    
-    throw new Error(`Failed to generate crossword after ${this.MAX_ATTEMPTS} attempts`);
-  }
+  // Helper: Place word on grid
+  const placeWord = (
+    word: WordEntry,
+    startRow: number,
+    startCol: number,
+    direction: "across" | "down",
+    wordId: string,
+  ) => {
+    for (let i = 0; i < word.answer.length; i++) {
+      const r = direction === "across" ? startRow : startRow + i;
+      const c = direction === "across" ? startCol + i : startCol;
+      const cell = grid[r][c];
 
-  private placeAllWords(words: DictionaryEntry[], index: number): boolean {
-    if (index >= words.length) {
-      return true;
-    }
-
-    const entry = words[index];
-    
-    // Try to place the word
-    const placements = this.findValidPlacements(entry);
-    
-    if (placements.length === 0) {
-      // Skip this word and try the next one
-      return this.placeAllWords(words, index + 1);
-    }
-    
-    // Shuffle placements for randomness
-    const shuffledPlacements = placements.sort(() => Math.random() - 0.5);
-    
-    for (const placement of shuffledPlacements) {
-      // Save current grid state
-      const savedGrid = this.grid.map(row => row.map(cell => ({ ...cell })));
-      const savedPlacedWords = [...this.placedWords];
-      
-      // Place the word
-      this.placeWordAt(entry, placement.row, placement.col, placement.direction);
-      
-      // Recursively try to place remaining words
-      if (this.placeAllWords(words, index + 1)) {
-        return true;
-      }
-      
-      // Backtrack: restore grid state
-      this.grid = savedGrid;
-      this.placedWords = savedPlacedWords;
-    }
-    
-    // Skip this word and try the next one
-    return this.placeAllWords(words, index + 1);
-  }
-
-  private findValidPlacements(entry: DictionaryEntry): Placement[] {
-    const placements: Placement[] = [];
-    
-    // If this is the first word, place it in the center
-    if (this.placedWords.length === 0) {
-      const startRow = Math.floor(this.gridSize / 2);
-      const startCol = Math.floor((this.gridSize - entry.answer.length) / 2);
-      
-      // Try horizontal placement
-      if (startCol >= 0 && startCol + entry.answer.length <= this.gridSize) {
-        if (this.canPlaceWord(entry.answer, startRow, startCol, 'across')) {
-          placements.push({
-            word: {
-              id: `${entry.word}-across`,
-              word: entry.word,
-              answer: entry.answer,
-              clue: entry.clue,
-              startRow,
-              startCol,
-              direction: 'across',
-              length: entry.answer.length
-            },
-            row: startRow,
-            col: startCol,
-            direction: 'across'
-          });
-        }
-      }
-      
-      // Try vertical placement
-      if (startRow >= 0 && startRow + entry.answer.length <= this.gridSize) {
-        if (this.canPlaceWord(entry.answer, startRow, startCol, 'down')) {
-          placements.push({
-            word: {
-              id: `${entry.word}-down`,
-              word: entry.word,
-              answer: entry.answer,
-              clue: entry.clue,
-              startRow,
-              startCol,
-              direction: 'down',
-              length: entry.answer.length
-            },
-            row: startRow,
-            col: startCol,
-            direction: 'down'
-          });
-        }
-      }
-      
-      return placements;
-    }
-    
-    // Find placements that intersect with existing words
-    for (let row = 0; row < this.gridSize; row++) {
-      for (let col = 0; col < this.gridSize; col++) {
-        const cell = this.grid[row][col];
-        
-        // Check if this cell contains a letter from an existing word
-        if (!cell.isBlack && cell.letter) {
-          // Find the letter position in the new word
-          const letterIndex = entry.answer.indexOf(cell.letter);
-          
-          if (letterIndex !== -1) {
-            // Try placing the word horizontally crossing at this cell
-            const wordStartCol = col - letterIndex;
-            if (this.canPlaceWord(entry.answer, row, wordStartCol, 'across')) {
-              placements.push({
-                word: {
-                  id: `${entry.word}-across`,
-                  word: entry.word,
-                  answer: entry.answer,
-                  clue: entry.clue,
-                  startRow: row,
-                  startCol: wordStartCol,
-                  direction: 'across',
-                  length: entry.answer.length
-                },
-                row,
-                col,
-                direction: 'across'
-              });
-            }
-            
-            // Try placing the word vertically crossing at this cell
-            const wordStartRow = row - letterIndex;
-            if (this.canPlaceWord(entry.answer, wordStartRow, col, 'down')) {
-              placements.push({
-                word: {
-                  id: `${entry.word}-down`,
-                  word: entry.word,
-                  answer: entry.answer,
-                  clue: entry.clue,
-                  startRow: wordStartRow,
-                  startCol: col,
-                  direction: 'down',
-                  length: entry.answer.length
-                },
-                row,
-                col,
-                direction: 'down'
-              });
-            }
-          }
-        }
-      }
-    }
-    
-    return placements;
-  }
-
-  private canPlaceWord(word: string, row: number, col: number, direction: 'across' | 'down'): boolean {
-    // Check bounds
-    if (direction === 'across') {
-      if (col < 0 || col + word.length > this.gridSize) return false;
-      if (row < 0 || row >= this.gridSize) return false;
-    } else {
-      if (row < 0 || row + word.length > this.gridSize) return false;
-      if (col < 0 || col >= this.gridSize) return false;
-    }
-    
-    // Check for conflicts
-    for (let i = 0; i < word.length; i++) {
-      const r = direction === 'across' ? row : row + i;
-      const c = direction === 'across' ? col + i : col;
-      const cell = this.grid[r][c];
-      
-      // Check if cell is black
-      if (cell.isBlack && word[i] !== cell.letter) return false;
-      
-      // Check for letter conflicts
-      if (!cell.isBlack && word[i] !== cell.letter) return false;
-    }
-    
-    // Check for adjacent letters (prevent forming invalid words)
-    for (let i = 0; i < word.length; i++) {
-      const r = direction === 'across' ? row : row + i;
-      const c = direction === 'across' ? col + i : col;
-      const cell = this.grid[r][c];
-      
-      // Check left neighbor (for across)
-      if (direction === 'across' && col > 0) {
-        const leftCell = this.grid[r][c - 1];
-        if (!leftCell.isBlack && leftCell.letter && !cell.wordIdsAcross?.includes(this.grid[r][c]?.wordIdsAcross?.[0] || '')) {
-          // There's a letter to the left, this would create an invalid word
-          return false;
-        }
-      }
-      
-      // Check right neighbor (for across)
-      if (direction === 'across' && c < this.gridSize - 1) {
-        const rightCell = this.grid[r][c + 1];
-        if (!rightCell.isBlack && rightCell.letter) {
-          // There's a letter to the right, this would create an invalid word
-          return false;
-        }
-      }
-      
-      // Check top neighbor (for down)
-      if (direction === 'down' && row > 0) {
-        const topCell = this.grid[r - 1][c];
-        if (!topCell.isBlack && topCell.letter) {
-          // There's a letter above, this would create an invalid word
-          return false;
-        }
-      }
-      
-      // Check bottom neighbor (for down)
-      if (direction === 'down' && r < this.gridSize - 1) {
-        const bottomCell = this.grid[r + 1][c];
-        if (!bottomCell.isBlack && bottomCell.letter) {
-          // There's a letter below, this would create an invalid word
-          return false;
-        }
-      }
-    }
-    
-    return true;
-  }
-
-  private placeWordAt(entry: DictionaryEntry, row: number, col: number, direction: 'across' | 'down') {
-    const word = entry.answer;
-    
-    for (let i = 0; i < word.length; i++) {
-      const r = direction === 'across' ? row : row + i;
-      const c = direction === 'across' ? col + i : col;
-      
-      const cell = this.grid[r][c];
-      
-      // Update cell
       cell.isBlack = false;
-      cell.letter = word[i];
-      
-      // Add word IDs
-      if (direction === 'across') {
+      if (!cell.letter) {
+        cell.letter = word.answer[i];
+      }
+
+      if (direction === "across") {
         cell.wordIdsAcross = cell.wordIdsAcross || [];
-        cell.wordIdsAcross.push(`${entry.word}-across`);
+        if (!cell.wordIdsAcross.includes(wordId)) {
+          cell.wordIdsAcross.push(wordId);
+        }
       } else {
         cell.wordIdsDown = cell.wordIdsDown || [];
-        cell.wordIdsDown.push(`${entry.word}-down`);
+        if (!cell.wordIdsDown.includes(wordId)) {
+          cell.wordIdsDown.push(wordId);
+        }
       }
     }
-    
-    // Add word to placed words
-    const newWord: Word = {
-      id: `${entry.word}-${direction}`,
-      word: entry.word,
-      answer: entry.answer,
-      clue: entry.clue,
-      startRow: row,
-      startCol: col,
-      direction,
-      length: word.length
-    };
-    
-    this.placedWords.push(newWord);
+  };
+
+  // Helper: Create black cells at word boundaries
+  const createWordBoundaries = (
+    startRow: number,
+    startCol: number,
+    length: number,
+    direction: "across" | "down",
+  ) => {
+    if (direction === "across") {
+      if (startCol > 0) {
+        grid[startRow][startCol - 1].isBlack = true;
+      }
+      if (startCol + length < gridSize) {
+        grid[startRow][startCol + length].isBlack = true;
+      }
+    } else {
+      if (startRow > 0) {
+        grid[startRow - 1][startCol].isBlack = true;
+      }
+      if (startRow + length < gridSize) {
+        grid[startRow + length][startCol].isBlack = true;
+      }
+    }
+  };
+
+  // Helper: Check if word can be placed
+  const canPlaceWord = (
+    word: string,
+    startRow: number,
+    startCol: number,
+    direction: "across" | "down",
+  ): boolean => {
+    if (direction === "across") {
+      if (startCol < 0 || startCol + word.length > gridSize) return false;
+    } else {
+      if (startRow < 0 || startRow + word.length > gridSize) return false;
+    }
+
+    for (let i = 0; i < word.length; i++) {
+      const r = direction === "across" ? startRow : startRow + i;
+      const c = direction === "across" ? startCol + i : startCol;
+      const cell = grid[r][c];
+
+      if (cell.letter && cell.letter !== word[i]) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  // Place initial word horizontally in center
+  const initialWord = allWords[Math.floor(Math.random() * allWords.length)];
+  const initialStartCol = Math.floor(
+    (gridSize - initialWord.answer.length) / 2,
+  );
+  const midRow = Math.floor(gridSize / 2);
+
+  console.log(
+    `Initial word: "${initialWord.word}" = "${initialWord.answer}" at (${midRow}, ${initialStartCol})`,
+  );
+
+  const wordId = `${initialWord.word}-across`;
+  placeWord(initialWord, midRow, initialStartCol, "across", wordId);
+  createWordBoundaries(
+    midRow,
+    initialStartCol,
+    initialWord.answer.length,
+    "across",
+  );
+
+  const placedWords: Word[] = [];
+  const usedAnswers = new Set<string>();
+  usedAnswers.add(initialWord.answer);
+
+  placedWords.push({
+    id: wordId,
+    word: initialWord.word,
+    answer: initialWord.answer,
+    clue: initialWord.clue,
+    startRow: midRow,
+    startCol: initialStartCol,
+    direction: "across",
+    length: initialWord.answer.length,
+  });
+
+  // Log the grid state
+  const logGrid = () => {
+    for (let r = 0; r < gridSize; r++) {
+      let rowStr = "";
+      for (let c = 0; c < gridSize; c++) {
+        rowStr += grid[r][c].isBlack ? "■" : grid[r][c].letter || "_";
+      }
+      console.log(`  Row ${r}: ${rowStr}`);
+    }
+  };
+
+  console.log("Grid after initial word:");
+  logGrid();
+
+  // Find all potential crossing positions
+  const findCrossingPositions = (): Array<{
+    row: number;
+    col: number;
+    letter: string;
+  }> => {
+    const positions: Array<{
+      row: number;
+      col: number;
+      letter: string;
+    }> = [];
+
+    for (let row = 0; row < gridSize; row++) {
+      for (let col = 0; col < gridSize; col++) {
+        if (grid[row][col].letter && !grid[row][col].isBlack) {
+          positions.push({
+            row,
+            col,
+            letter: grid[row][col].letter,
+          });
+        }
+      }
+    }
+
+    return positions;
+  };
+
+  // Try to add crossing words
+  let attempts = 0;
+  const maxAttempts = 500;
+  let consecutiveFailures = 0;
+
+  while (
+    attempts < maxAttempts &&
+    placedWords.length < 20 &&
+    consecutiveFailures < 50
+  ) {
+    attempts++;
+    consecutiveFailures++;
+
+    const crossings = findCrossingPositions();
+
+    if (attempts <= 3 || attempts % 20 === 0) {
+      console.log(
+        `\n=== Attempt ${attempts}: ${crossings.length} crossings, ${placedWords.length} words ===`,
+      );
+    }
+
+    if (crossings.length === 0) {
+      console.log("No crossing positions found");
+      break;
+    }
+
+    let addedWord = false;
+    const shuffledCrossings = crossings.sort(() => Math.random() - 0.5);
+
+    for (const crossing of shuffledCrossings) {
+      const candidateWords = allWords.filter(
+        (w) => !usedAnswers.has(w.answer) && w.answer.includes(crossing.letter),
+      );
+
+      if (candidateWords.length === 0) {
+        continue;
+      }
+
+      const shuffledCandidates = candidateWords.sort(() => Math.random() - 0.5);
+
+      let triedCount = 0;
+      for (const wordEntry of shuffledCandidates) {
+        triedCount++;
+        if (triedCount > 100) break;
+
+        const letterPositions: number[] = [];
+        for (let i = 0; i < wordEntry.answer.length; i++) {
+          if (wordEntry.answer[i] === crossing.letter) {
+            letterPositions.push(i);
+          }
+        }
+
+        for (const letterPos of letterPositions) {
+          // Try DOWN direction
+          const startRow = crossing.row - letterPos;
+
+          if (startRow >= 0 && startRow + wordEntry.answer.length <= gridSize) {
+            if (
+              canPlaceWord(wordEntry.answer, startRow, crossing.col, "down")
+            ) {
+              const newWordId = `${wordEntry.word}-down`;
+
+              // Check if this starting position is already used
+              const existingWord = placedWords.find(
+                (w) =>
+                  w.startRow === startRow &&
+                  w.startCol === crossing.col &&
+                  w.direction === "down",
+              );
+
+              if (!existingWord) {
+                placeWord(wordEntry, startRow, crossing.col, "down", newWordId);
+                createWordBoundaries(
+                  startRow,
+                  crossing.col,
+                  wordEntry.answer.length,
+                  "down",
+                );
+
+                usedAnswers.add(wordEntry.answer);
+                placedWords.push({
+                  id: newWordId,
+                  word: wordEntry.word,
+                  answer: wordEntry.answer,
+                  clue: wordEntry.clue,
+                  startRow,
+                  startCol: crossing.col,
+                  direction: "down",
+                  length: wordEntry.answer.length,
+                });
+
+                console.log(
+                  `✓ Added DOWN: "${wordEntry.word}" = "${wordEntry.answer}" at (${startRow}, ${crossing.col}), total: ${placedWords.length}`,
+                );
+                addedWord = true;
+                consecutiveFailures = 0;
+                break;
+              }
+            }
+          }
+
+          // Try ACROSS direction
+          const startCol = crossing.col - letterPos;
+
+          if (startCol >= 0 && startCol + wordEntry.answer.length <= gridSize) {
+            if (
+              canPlaceWord(wordEntry.answer, crossing.row, startCol, "across")
+            ) {
+              const newWordId = `${wordEntry.word}-across`;
+
+              // Check if this starting position is already used
+              const existingWord = placedWords.find(
+                (w) =>
+                  w.startRow === crossing.row &&
+                  w.startCol === startCol &&
+                  w.direction === "across",
+              );
+
+              if (!existingWord) {
+                placeWord(
+                  wordEntry,
+                  crossing.row,
+                  startCol,
+                  "across",
+                  newWordId,
+                );
+                createWordBoundaries(
+                  crossing.row,
+                  startCol,
+                  wordEntry.answer.length,
+                  "across",
+                );
+
+                usedAnswers.add(wordEntry.answer);
+                placedWords.push({
+                  id: newWordId,
+                  word: wordEntry.word,
+                  answer: wordEntry.answer,
+                  clue: wordEntry.clue,
+                  startRow: crossing.row,
+                  startCol,
+                  direction: "across",
+                  length: wordEntry.answer.length,
+                });
+
+                console.log(
+                  `✓ Added ACROSS: "${wordEntry.word}" = "${wordEntry.answer}" at (${crossing.row}, ${startCol}), total: ${placedWords.length}`,
+                );
+                addedWord = true;
+                consecutiveFailures = 0;
+                break;
+              }
+            }
+          }
+        }
+
+        if (addedWord) break;
+      }
+    }
   }
 
-  private assignCellNumbers() {
-    let currentNumber = 1;
-    
-    for (let row = 0; row < this.gridSize; row++) {
-      for (let col = 0; col < this.gridSize; col++) {
-        const cell = this.grid[row][col];
-        
-        // Check if this cell should have a number
-        if (!cell.isBlack) {
-          const hasAcross = cell.wordIdsAcross && cell.wordIdsAcross.length > 0 && 
-                           (row === 0 || this.grid[row - 1][col].isBlack);
-          const hasDown = cell.wordIdsDown && cell.wordIdsDown.length > 0 && 
-                          (col === 0 || this.grid[row][col - 1].isBlack);
-          
-          if (hasAcross || hasDown) {
-            cell.number = currentNumber;
-            currentNumber++;
-          }
+  // Assign cell numbers - start at 1, ensure unique positive numbers
+  let currentNumber = 1;
+
+  // First pass: assign numbers to cells that are word starts
+  for (let row = 0; row < gridSize; row++) {
+    for (let col = 0; col < gridSize; col++) {
+      const cell = grid[row][col];
+      if (!cell.isBlack) {
+        const hasAcross =
+          (cell.wordIdsAcross || []).length > 0 &&
+          (col === 0 || grid[row][col - 1].isBlack);
+        const hasDown =
+          (cell.wordIdsDown || []).length > 0 &&
+          (row === 0 || grid[row - 1][col].isBlack);
+
+        if (hasAcross || hasDown) {
+          cell.number = currentNumber;
+          currentNumber++;
         }
       }
     }
   }
+
+  console.log(
+    `\n=== Final: Generated crossword with ${placedWords.length} words ===`,
+  );
+  logGrid();
+
+  return {
+    id: Date.now().toString(),
+    gridSize,
+    words: placedWords,
+    cells: grid,
+    createdAt: Date.now(),
+  };
 }
 
 export const generateCrossword = (gridSize: GridSize): CrosswordPuzzle => {
-  const generator = new CrosswordGenerator(gridSize);
-  return generator.generate();
+  return generateSimpleCrossword(gridSize);
 };

@@ -152,20 +152,22 @@ export const useCrossword = () => {
   }, []);
   
   const solveAll = useCallback(() => {
-    if (!gameState.puzzle) return;
-    
-    const allAnswers: Record<string, string> = {};
-    gameState.puzzle.words.forEach(word => {
-      allAnswers[word.id] = word.answer;
+    setGameState((prev) => {
+      if (!prev.puzzle) return prev;
+
+      const allAnswers: Record<string, string> = {};
+      prev.puzzle.words.forEach((word) => {
+        allAnswers[word.id] = word.answer;
+      });
+
+      return {
+        ...prev,
+        userAnswers: allAnswers,
+        revealedWords: new Set(prev.puzzle.words.map((w) => w.id)),
+        isComplete: true,
+      };
     });
-    
-    setGameState(prev => ({
-      ...prev,
-      userAnswers: allAnswers,
-      revealedWords: new Set(prev.puzzle?.words.map(w => w.id) || []),
-      isComplete: true
-    }));
-  }, [gameState.puzzle]);
+  }, []);
   
   const checkAnswers = useCallback(() => {
     if (!gameState.puzzle) return { correct: false, errors: [] };

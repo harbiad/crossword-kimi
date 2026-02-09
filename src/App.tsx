@@ -31,8 +31,7 @@ const GridCell = ({
   onChange: (letter: string) => void;
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
-  const letterIndex = userAnswer ? userAnswer.length : 0;
-  const displayLetter = userAnswer ? userAnswer[letterIndex - 1] || '' : '';
+  const displayLetter = userAnswer || '';
   const isArabic = /[\u0600-\u06FF]/.test(cell.letter || '');
   
   useEffect(() => {
@@ -63,7 +62,10 @@ const GridCell = ({
       style={{ width: size, height: size }}
       onClick={onClick}
     >
-      {cell.number && <span className="cell-number">{cell.number}</span>}
+      {/* Show number if cell has a valid positive number */}
+      {typeof cell.number === 'number' && cell.number > 0 && (
+        <span className="cell-number">{cell.number}</span>
+      )}
       <input
         ref={inputRef}
         type="text"
@@ -72,11 +74,7 @@ const GridCell = ({
         disabled={isRevealed}
         onChange={(e) => onChange(e.target.value.toUpperCase())}
         className={isArabic ? 'arabic' : ''}
-        onKeyDown={(e) => {
-          if (e.key === 'Backspace' && !displayLetter) {
-            // Move to previous cell
-          }
-        }}
+        dir={isArabic ? 'rtl' : 'ltr'}
       />
     </div>
   );
@@ -139,10 +137,27 @@ const CrosswordGrid = ({
       >
         {puzzle.cells.map((row, rowIndex) => (
           row.map((cell, colIndex) => {
-            const wordId = selectedWordId || '';
-            const userAnswer = userAnswers[wordId] || '';
-            const isSelected = false; // Will be handled by parent
-            const isRevealed = revealedWords.has(wordId);
+            const acrossWordId = cell.wordIdsAcross?.[0];
+            const downWordId = cell.wordIdsDown?.[0];
+            
+            const wordId = selectedWordId || acrossWordId || downWordId || null;
+            
+            let letterIndex = 0;
+            if (wordId) {
+              const word = puzzle.words.find(w => w.id === wordId);
+              if (word) {
+                if (word.direction === 'across') {
+                  letterIndex = colIndex - word.startCol;
+                } else {
+                  letterIndex = rowIndex - word.startRow;
+                }
+              }
+            }
+            
+            const userAnswer = wordId ? (userAnswers[wordId] || '') : '';
+            const displayLetter = userAnswer[letterIndex] || '';
+            const isSelected = selectedWordCells.has(`${rowIndex},${colIndex}`);
+            const isRevealed = wordId ? revealedWords.has(wordId) : false;
             const isError = false;
             
             return (
@@ -150,9 +165,9 @@ const CrosswordGrid = ({
                 key={`${rowIndex}-${colIndex}`}
                 cell={cell}
                 size={cellSize}
-                isSelected={selectedWordCells.has(`${rowIndex},${colIndex}`)}
-                isPartOfSelectedWord={selectedWordCells.has(`${rowIndex},${colIndex}`)}
-                userAnswer={userAnswer}
+                isSelected={isSelected}
+                isPartOfSelectedWord={isSelected}
+                userAnswer={displayLetter}
                 isRevealed={isRevealed}
                 isError={isError}
                 onClick={() => onCellClick(rowIndex, colIndex)}
@@ -170,38 +185,63 @@ const CrosswordGrid = ({
 const CluesContainer = ({
   puzzle,
   userAnswers,
-  revealedWords,
   selectedWordId,
   languageMode,
   onSelectWord
 }: {
   puzzle: CrosswordPuzzle;
   userAnswers: Record<string, string>;
-  revealedWords: Set<string>;
   selectedWordId: string | null;
   languageMode: LanguageMode;
   onSelectWord: (wordId: string) => void;
 }) => {
-  const acrossWords = puzzle.words.filter(w => w.direction === 'across');
-  const downWords = puzzle.words.filter(w => w.direction === 'down');
+  // Sort words by their cell number
+  const getWordNumber = (word: Word): number => {
+    const cell = puzzle.cells[word.startRow][word.startCol];
+    return cell.number || 0;
+  };
+
+  const acrossWords = puzzle.words
+    .filter(w => w.direction === 'across')
+    .sort((a, b) => getWordNumber(a) - getWordNumber(b));
   
-  const isWordCompleted = (wordId: string) => {
+  const downWords = puzzle.words
+    .filter(w => w.direction === 'down')
+    .sort((a, b) => getWordNumber(a) - getWordNumber(b));
+  
+  const isWordCompleted = (wordId: string): boolean => {
     const answer = userAnswers[wordId];
     const word = puzzle.words.find(w => w.id === wordId);
     return answer === word?.answer;
   };
   
-  const formatClue = (word: Word) => {
+  const formatClue = (word: Word): string => {
     if (languageMode === 'EN_TO_AR') {
       return word.word;
     } else {
       return word.clue;
     }
   };
+
+  const getCellNumber = (word: Word): number => {
+    const cell = puzzle.cells[word.startRow][word.startCol];
+    const num = cell.number;
+    // Ensure number is positive
+    return typeof num === 'number' && num > 0 ? num : 0;
+  };
+  
+  // Check if clue text is Arabic
+  const isArabicText = (text: string): boolean => {
+    return /[\u0600-\u06FF]/.test(text);
+  };
   
   return (
     <div className="clues-container">
-      <h2>Clues</h2>
+      <h2>
+        {languageMode === 'EN_TO_AR' 
+          ? 'English Clues - Enter Arabic Answers' 
+          : 'Arabic Clues - Enter Arabic Answers'}
+      </h2>
       <div className="clues-columns">
         <div className="clue-section">
           <h3>ACROSS</h3>
@@ -212,8 +252,10 @@ const CluesContainer = ({
                 className={`clue-item ${selectedWordId === word.id ? 'selected' : ''} ${isWordCompleted(word.id) ? 'completed' : ''}`}
                 onClick={() => onSelectWord(word.id)}
               >
-                <span className="clue-number">{puzzle.cells[word.startRow][word.startCol].number}</span>
-                <span className="clue-text">{formatClue(word)}</span>
+                <span className="clue-number">{getCellNumber(word)}</span>
+                <span className="clue-text" dir={isArabicText(formatClue(word)) ? 'rtl' : 'ltr'}>
+                  {formatClue(word)}
+                </span>
               </li>
             ))}
           </ul>
@@ -227,8 +269,10 @@ const CluesContainer = ({
                 className={`clue-item ${selectedWordId === word.id ? 'selected' : ''} ${isWordCompleted(word.id) ? 'completed' : ''}`}
                 onClick={() => onSelectWord(word.id)}
               >
-                <span className="clue-number">{puzzle.cells[word.startRow][word.startCol].number}</span>
-                <span className="clue-text">{formatClue(word)}</span>
+                <span className="clue-number">{getCellNumber(word)}</span>
+                <span className="clue-text" dir={isArabicText(formatClue(word)) ? 'rtl' : 'ltr'}>
+                  {formatClue(word)}
+                </span>
               </li>
             ))}
           </ul>
@@ -359,7 +403,7 @@ const SavedGames = ({
   onLoadGame: (game: GameState) => void;
   onDeleteGame: (index: number) => void;
 }) => {
-  const formatDate = (timestamp: number) => {
+  const formatDate = (timestamp: number): string => {
     return new Date(timestamp).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
@@ -415,7 +459,8 @@ function App() {
     clearGrid,
     saveGame,
     loadGame,
-    savedGames
+    savedGames,
+    setCellLetter
   } = useCrossword();
   
   const [gridSize, setGridSize] = useState<GridSize>(9);
@@ -437,7 +482,7 @@ function App() {
   };
   
   const handleCellChange = (row: number, col: number, letter: string) => {
-    // This would need to be implemented in the hook
+    setCellLetter(row, col, letter.toUpperCase());
   };
   
   const handleRevealWord = () => {
@@ -485,7 +530,6 @@ function App() {
               <CluesContainer
                 puzzle={gameState.puzzle}
                 userAnswers={gameState.userAnswers}
-                revealedWords={gameState.revealedWords}
                 selectedWordId={gameState.selectedWordId}
                 languageMode={languageMode}
                 onSelectWord={selectWord}

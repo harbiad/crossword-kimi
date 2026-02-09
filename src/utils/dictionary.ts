@@ -29,21 +29,30 @@ export const getWordsByLength = (length: number): DictionaryEntry[] => {
 };
 
 // Get random words for crossword generation
-export const getRandomWords = (count: number, minLength: number, maxLength: number): DictionaryEntry[] => {
+export const getRandomWords = (
+  count: number,
+  minLength: number,
+  maxLength: number,
+): DictionaryEntry[] => {
+  // Improved regex to include more Arabic letters including extended Unicode ranges
   const filtered = getAllWords().filter(
-    entry => entry.answer.length >= minLength && entry.answer.length <= maxLength && /^[أ-ي]+$/.test(entry.answer)
+    (entry) =>
+      entry.answer.length >= minLength &&
+      entry.answer.length <= maxLength &&
+      /^[ء-يٱ-݈]+$/.test(entry.answer),
   );
-  
+
   // Shuffle and take needed count
   const shuffled = filtered.sort(() => Math.random() - 0.5);
   return shuffled.slice(0, Math.min(count, filtered.length));
-};
+};;
 
 // Get words suitable for the grid size
 export const getWordsForGridSize = (gridSize: number): DictionaryEntry[] => {
+  // Get more candidate words to increase chances of finding crossings
   return getRandomWords(
-    Math.floor((gridSize * gridSize) / 5),
+    Math.floor((gridSize * gridSize) / 2), // More candidates
     3,
-    gridSize - 1
+    gridSize - 1,
   );
-};
+};;
