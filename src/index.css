@@ -1,0 +1,564 @@
+/* index.css - Global styles for Crossword Kimi */
+
+:root {
+  /* Color palette */
+  --color-primary: #2563eb;
+  --color-primary-dark: #1d4ed8;
+  --color-primary-light: #3b82f6;
+  --color-secondary: #64748b;
+  --color-success: #22c55e;
+  --color-error: #ef4444;
+  --color-warning: #f59e0b;
+  
+  /* Background colors */
+  --bg-primary: #ffffff;
+  --bg-secondary: #f8fafc;
+  --bg-tertiary: #f1f5f9;
+  
+  /* Text colors */
+  --text-primary: #1e293b;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+  
+  /* Grid colors */
+  --cell-white: #ffffff;
+  --cell-black: #1e293b;
+  --cell-hover: #e2e8f0;
+  --cell-selected: #bfdbfe;
+  --cell-error: #fecaca;
+  --cell-revealed: #bbf7d0;
+  
+  /* Spacing */
+  --spacing-xs: 0.25rem;
+  --spacing-sm: 0.5rem;
+  --spacing-md: 1rem;
+  --spacing-lg: 1.5rem;
+  --spacing-xl: 2rem;
+  
+  /* Border radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  
+  /* Font */
+  --font-en: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-ar: 'Cairo', 'Noto Sans Arabic', sans-serif;
+  
+  /* Transition */
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-en);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Typography */
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: 2rem;
+}
+
+h2 {
+  font-size: 1.5rem;
+}
+
+h3 {
+  font-size: 1.25rem;
+}
+
+/* App container */
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Header */
+.header {
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--bg-tertiary);
+  padding: var(--spacing-md) var(--spacing-lg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: var(--shadow-sm);
+}
+
+.header h1 {
+  font-size: 1.5rem;
+  color: var(--color-primary);
+}
+
+/* Main content */
+.main {
+  flex: 1;
+  display: flex;
+  gap: var(--spacing-lg);
+  padding: var(--spacing-lg);
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* Settings panel */
+.settings {
+  background: var(--bg-primary);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  box-shadow: var(--shadow-md);
+  width: 280px;
+  flex-shrink: 0;
+}
+
+.settings h2 {
+  margin-bottom: var(--spacing-md);
+  font-size: 1.25rem;
+}
+
+.setting-group {
+  margin-bottom: var(--spacing-lg);
+}
+
+.setting-group label {
+  display: block;
+  font-weight: 500;
+  margin-bottom: var(--spacing-sm);
+  color: var(--text-secondary);
+}
+
+.setting-group select {
+  width: 100%;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--bg-tertiary);
+  border-radius: var(--radius-md);
+  font-size: 1rem;
+  background: var(--bg-primary);
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+
+.setting-group select:hover {
+  border-color: var(--color-primary-light);
+}
+
+.setting-group select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+/* Game area */
+.game-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+}
+
+/* Crossword container */
+.crossword-container {
+  background: var(--bg-primary);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  box-shadow: var(--shadow-md);
+  overflow-x: auto;
+}
+
+.crossword-grid {
+  display: inline-grid;
+  gap: 1px;
+  background: var(--cell-black);
+  border: 2px solid var(--cell-black);
+}
+
+/* Grid cell */
+.grid-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cell-white);
+  position: relative;
+  transition: background-color var(--transition-fast);
+}
+
+.grid-cell.black {
+  background: var(--cell-black);
+}
+
+.grid-cell:hover {
+  background: var(--cell-hover);
+}
+
+.grid-cell.selected {
+  background: var(--cell-selected);
+}
+
+.grid-cell.error {
+  background: var(--cell-error);
+}
+
+.grid-cell.revealed {
+  background: var(--cell-revealed);
+}
+
+.grid-cell input {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  outline: none;
+  text-transform: uppercase;
+  caret-color: var(--color-primary);
+}
+
+.grid-cell input:disabled {
+  cursor: default;
+}
+
+.grid-cell input.arabic {
+  font-family: var(--font-ar);
+  font-size: 1.1rem;
+}
+
+.grid-cell .cell-number {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1;
+}
+
+/* Clues container */
+.clues-container {
+  background: var(--bg-primary);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.clues-container h2 {
+  margin-bottom: var(--spacing-md);
+  font-size: 1.25rem;
+  text-align: center;
+}
+
+.clues-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--spacing-lg);
+}
+
+.clue-section h3 {
+  font-size: 1rem;
+  margin-bottom: var(--spacing-sm);
+  color: var(--color-primary);
+  border-bottom: 2px solid var(--color-primary);
+  padding-bottom: var(--spacing-xs);
+}
+
+.clue-list {
+  list-style: none;
+}
+
+.clue-item {
+  padding: var(--spacing-sm);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+  margin-bottom: var(--spacing-xs);
+}
+
+.clue-item:hover {
+  background: var(--bg-tertiary);
+}
+
+.clue-item.selected {
+  background: var(--cell-selected);
+}
+
+.clue-item.completed {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.clue-number {
+  font-weight: 600;
+  color: var(--color-primary);
+  margin-right: var(--spacing-sm);
+}
+
+.clue-text {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.clue-text.inverted {
+  font-style: italic;
+}
+
+.clue-text.inverted::after {
+  content: ' (inverted)';
+  color: var(--color-warning);
+  font-size: 0.8rem;
+}
+
+/* Game controls */
+.game-controls {
+  background: var(--bg-primary);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  gap: var(--spacing-md);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.control-btn {
+  padding: var(--spacing-sm) var(--spacing-lg);
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.control-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.control-btn.primary {
+  background: var(--color-primary);
+  color: white;
+}
+
+.control-btn.primary:hover:not(:disabled) {
+  background: var(--color-primary-dark);
+}
+
+.control-btn.secondary {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.control-btn.secondary:hover:not(:disabled) {
+  background: var(--bg-secondary);
+}
+
+.control-btn.success {
+  background: var(--color-success);
+  color: white;
+}
+
+.control-btn.success:hover:not(:disabled) {
+  background: #16a34a;
+}
+
+.control-btn.warning {
+  background: var(--color-warning);
+  color: white;
+}
+
+.control-btn.warning:hover:not(:disabled) {
+  background: #d97706;
+}
+
+.control-btn.danger {
+  background: var(--color-error);
+  color: white;
+}
+
+.control-btn.danger:hover:not(:disabled) {
+  background: #dc2626;
+}
+
+/* Saved games */
+.saved-games {
+  background: var(--bg-primary);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.saved-games h3 {
+  margin-bottom: var(--spacing-md);
+  font-size: 1rem;
+}
+
+.saved-game-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--spacing-sm);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--spacing-xs);
+  background: var(--bg-secondary);
+}
+
+.saved-game-item:hover {
+  background: var(--bg-tertiary);
+}
+
+.saved-game-info {
+  font-size: 0.85rem;
+}
+
+.saved-game-date {
+  color: var(--text-muted);
+}
+
+.load-btn, .delete-btn {
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.load-btn {
+  background: var(--color-primary);
+  color: white;
+}
+
+.load-btn:hover {
+  background: var(--color-primary-dark);
+}
+
+.delete-btn {
+  background: var(--color-error);
+  color: white;
+}
+
+.delete-btn:hover {
+  background: #dc2626;
+}
+
+/* Completion message */
+.completion-message {
+  background: var(--color-success);
+  color: white;
+  padding: var(--spacing-md);
+  border-radius: var(--radius-md);
+  text-align: center;
+  font-weight: 600;
+  animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .main {
+    flex-direction: column;
+    padding: var(--spacing-md);
+  }
+  
+  .settings {
+    width: 100%;
+    order: -1;
+  }
+  
+  .crossword-container {
+    overflow-x: auto;
+    padding: var(--spacing-md);
+  }
+  
+  .clues-columns {
+    grid-template-columns: 1fr;
+  }
+  
+  .game-controls {
+    flex-direction: column;
+  }
+  
+  .control-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-tertiary);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-secondary);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-secondary);
+}
+
+/* Print styles */
+@media print {
+  .settings,
+  .game-controls,
+  .saved-games {
+    display: none;
+  }
+  
+  .crossword-container {
+    box-shadow: none;
+  }
+}
